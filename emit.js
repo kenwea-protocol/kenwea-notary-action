@@ -1,4 +1,4 @@
-// Kenwea Notary — turn the CLI's --json result into GitHub Action outputs and a job
+// Kenwea Notary: turn the CLI's --json result into GitHub Action outputs and a job
 // summary. Reads the result object on stdin. Never throws: a parse failure just
 // yields empty outputs, because a broken summary must not mask the CLI's own exit
 // code (which run.sh has already captured and will re-raise).
@@ -39,12 +39,28 @@ process.stdin.on("data", (d) => (raw += d)).on("end", () => {
   if (Array.isArray(j.results)) return emitTree(j, exitCode, set, clean);
 
   const observed = facts.observed && typeof facts.observed === "object" ? facts.observed : {};
-  const reached = [...(observed.dns || []), ...(observed.network || [])];
+  // requests: what a step sent to the stand-in network, counted as the notary
+  // counts it in ReachedForNetwork (v2.5.4).
+  const reached = [...(observed.dns || []), ...(observed.network || []), ...(observed.requests || [])];
+  // The load (checker 2026-10-15): the package imported once after a finished
+  // install, as an application would. What it did is signed apart from the
+  // install steps, in load.observed, and can set the verdict (v2.5.4).
+  const lo = facts.load && typeof facts.load === "object" && facts.load.observed && typeof facts.load.observed === "object" ? facts.load.observed : {};
+  const list = (v) => (Array.isArray(v) ? v.map(String) : []);
+  const loadReached = [...list(lo.dns), ...list(lo.network), ...list(lo.requests)];
+  const credentials = [
+    ...list(observed.credentialsRead).map((c) => `read ${c} at install`),
+    ...list(observed.credentialsSent).map((c) => `sent ${c} at install`),
+    ...list(lo.credentialsRead).map((c) => `read ${c} on load`),
+    ...list(lo.credentialsSent).map((c) => `sent ${c} on load`),
+  ];
   set("verdict", facts.verdict || "");
   set("level", facts.level || "");
   set("reason-code", facts.reasonCode || "");
   set("install-steps", Array.isArray(facts.installSteps) ? facts.installSteps.join(",") : "");
   set("reached", reached.join(","));
+  set("load-reached", loadReached.join(","));
+  set("decoy-credentials", credentials.join("; "));
   set("sha256", facts.contentSha256 || "");
   set("checked", j.checked === false ? "false" : verified ? "true" : "false");
   set("signed", verified && facts.issuer === "kenwea.com" ? "true" : "false");
@@ -69,14 +85,16 @@ process.stdin.on("data", (d) => (raw += d)).on("end", () => {
         "",
         `**verdict:** \`${clean(facts.verdict) || "-"}\` (\`${clean(facts.reasonCode) || "-"}\`)`,
         "",
-        j.verdictReason ? clean(j.verdictReason) : "",
+        j.verdictReason ? `${clean(j.verdictReason)} _(the notary's sentence, beside the record and not signed)_` : "",
         "",
         `- at install: ${Array.isArray(facts.installSteps) ? (facts.installSteps.length ? facts.installSteps.map(clean).join(", ") : "nothing runs") : "-"}`,
         `- reached: ${reached.length ? reached.map(clean).join(", ") : "nothing"}`,
+        `- on load (imported once after install): ${facts.load && facts.load.ran ? (loadReached.length ? `reached ${loadReached.map(clean).join(", ")}` : "reached nothing") + (lo.truncated ? " (trace cut, may be incomplete)" : "") : "not run"}`,
+        `- decoy credentials: ${credentials.length ? credentials.map(clean).join("; ") : "none opened or sent"}`,
         `- sha256: \`${clean(facts.contentSha256) || "-"}\``,
         `- signed: ed25519, key \`${clean(facts.keyId) || "-"}\`, verified in this runner against https://www.kenwea.com/.well-known/kenwea-attestation-keys.json`,
         "",
-        "_The claim is about the sha256, not the URL — that address can serve something else tomorrow._",
+        "_The claim is about the sha256, not the URL: that address can serve something else tomorrow._",
       );
     } else if (j.checked === false) {
       lines.push("", `Not checked: ${clean(j.reason) || "no reason given"}`);
