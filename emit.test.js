@@ -134,3 +134,12 @@ test("an install step's requests are in reached, and a cut load trace is said", 
   assert.equal(plain.outputs.reached, "");
   assert.doesNotMatch(plain.summary, /trace cut/);
 });
+
+test("a tree's summary does not count an unclassified package as running nothing, and says what was left out", () => {
+  const tree = { ...JSON.parse(fixture("0.8.2-check-tree.json")), packages: 5, runSomething: 1, unknown: 2, leftOut: [{ name: "inner", reason: "git" }, { name: "node", reason: "tool" }] };
+  const { summary } = emit(JSON.stringify(tree), 3);
+  assert.match(summary, /5 packages; 2 run nothing of their own at install/);
+  assert.match(summary, /2 could not be classified/);
+  assert.match(summary, /2 left out and not checked: 1 from git, 1 a tool such as Node\.js\./);
+  assert.doesNotMatch(emit(fixture("0.8.2-check-tree.json"), 0).summary, /left out|classified/);
+});

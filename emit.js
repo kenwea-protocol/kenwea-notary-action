@@ -103,6 +103,14 @@ process.stdin.on("data", (d) => (raw += d)).on("end", () => {
   }
 });
 
+// What of the lockfile was not checked (leftOut, since CLI 0.8.6).
+function leftOutLine(leftOut, clean) {
+  if (!Array.isArray(leftOut) || !leftOut.length) return [];
+  const words = { git: "from git", file: "from a file or folder", address: "from a web address or another registry", tool: "a tool such as Node.js", name: "with a name the CLI does not read", bundle: "that runs something at install and comes inside the tarball of another package" };
+  const parts = Object.entries(words).map(([reason, w]) => [leftOut.filter((l) => l && l.reason === reason).length, w]).filter(([n]) => n);
+  return [`${clean(leftOut.length)} left out and not checked: ${parts.map(([n, w]) => `${n} ${w}`).join(", ")}.`];
+}
+
 // A whole tree (check-tree --json): one row per package that runs something at
 // install, from the facts the CLI verified.
 function emitTree(j, exitCode, set, clean) {
@@ -123,7 +131,9 @@ function emitTree(j, exitCode, set, clean) {
   const sumFile = process.env.GITHUB_STEP_SUMMARY;
   if (!sumFile) return;
   const lines = ["### Kenwea notary: dependency tree", "",
-    `${clean(j.packages)} packages; ${clean(j.packages - j.runSomething)} run nothing of their own at install (the lockfile says so; their names stayed in the runner, except your direct dependencies'). ${clean(j.runSomething)} run something.`,
+    `${clean(j.packages)} packages; ${clean(j.packages - j.runSomething - (j.unknown || 0))} run nothing of their own at install (the lockfile says so; their names stayed in the runner, except your direct dependencies'). ${clean(j.runSomething)} run something.`,
+    ...(j.unknown ? [`${clean(j.unknown)} could not be classified: the npm registry did not say whether they run something, so they are not checked.`] : []),
+    ...leftOutLine(j.leftOut, clean),
     j.checkedThrough === "direct_dependencies"
       ? "Checked through your direct dependencies, each with its whole tree, so a step runs under the package that pulled it in."
       : "The lockfile does not say which packages are your own, so each was checked on its own; a step that acts only under its parent can look quiet.",

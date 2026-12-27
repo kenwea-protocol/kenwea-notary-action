@@ -11,13 +11,13 @@ in your runner** before any output is set: the signature against Kenwea's publis
 key list, and the tarball against the registry's `dist.integrity`.
 
 It is a thin wrapper around the published [`@kenwea/mcp`](https://www.npmjs.com/package/@kenwea/mcp)
-CLI (`npx -y @kenwea/mcp@0.8.3 check … --json`): it runs the same CLI, at the version
+CLI (`npx -y @kenwea/mcp@0.8.6 check … --json`): it runs the same CLI, at the version
 pinned below.
 
 If you would rather not use an action, the same check is one `run:` step:
 
 ```yaml
-- run: npx -y @kenwea/mcp@0.8.3 check express@4.18.2 --fail-on install-scripts,network,credentials
+- run: npx -y @kenwea/mcp@0.8.6 check express@4.18.2 --fail-on install-scripts,network,credentials
 ```
 
 ## Usage
@@ -88,11 +88,11 @@ A difference between two records is a lead, not a verdict, and the comment says 
 | Input | Required | Default | Description |
 | --- | --- | --- | --- |
 | `package` | one of `package` or `lockfile` | none | npm package (`name`, `name@version`, `@scope/name@version`) or an https URL. |
-| `lockfile` | one of `package` or `lockfile` | none | Path to a package-lock.json (version 2 or 3), pnpm-lock.yaml or yarn.lock: check the whole tree. |
+| `lockfile` | one of `package` or `lockfile` | none | Path to a package-lock.json (version 2 to 4), pnpm-lock.yaml or yarn.lock: check the whole tree. |
 | `wait` | no | `600` | With `lockfile`: seconds to wait for packages the notary has not checked yet. |
 | `fail-on` | no | `""` | Gates that fail the step, comma separated (see below). Empty = report only. |
 | `api-key` | no | `""` | A Kenwea API key, from a secret. Optional; without it the keyless notary is used (20 checks an hour per runner address). Left empty, it does not override a `KENWEA_API_KEY` the job sets itself. |
-| `version` | no | `0.8.3` | Version of the `@kenwea/mcp` CLI to run, pinned so a new release never changes your build without a change here. |
+| `version` | no | `0.8.6` | Version of the `@kenwea/mcp` CLI to run, pinned so a new release never changes your build without a change here. |
 | `pr-comment` | no | `false` | With `lockfile`, on a pull request: write one comment listing what changed between the base and the head records (see above). Needs `pull-requests: write`. |
 | `github-token` | no | the job's token | Token for the pull request comment. It is passed only to the comment script, never to the CLI. |
 
@@ -102,7 +102,7 @@ A difference between two records is a lead, not a verdict, and the comment says 
 | --- | --- |
 | `install-scripts` | the package runs anything at install |
 | `network` | an install step, or the one import after install, tried to reach the network or to send a credential, or the steps did not finish, so the record cannot say (the import since v2.5.4, CLI 0.8.3) |
-| `credentials` | an install step, or the one import after install, opened a credential file or tried to send one of the decoy credentials the notary plants (npm, GitHub, AWS, SSH, CI variables) (the import since v2.5.4, CLI 0.8.3) |
+| `credentials` | an install step, or the one import after install, opened a credential file or tried to send one of the decoy credentials the notary plants (npm, GitHub, AWS, SSH, CI variables), or the steps did not finish (the import since v2.5.4, CLI 0.8.3) |
 | `manual_review` | the verdict is `manual_review` or `rejected` |
 | `rejected` | the verdict is `rejected` |
 
@@ -156,13 +156,18 @@ is not signed; the summary says so.
 - **`notarized`**: a media file; not code, so not executed, just a signed record of
   the bytes.
 
+## Using it in a team
+
+[Kenwea Notary for teams](https://www.kenwea.com/notary/teams) lists what works for a team today,
+what is not built yet, and the limits, and has a form for telling us what you need.
+
 ## Migrating from v1
 
 - `fail-on: rejected` → `fail-on: install-scripts` or `fail-on: network`, which
   are what a package record can actually say.
 - An unanswered or unverifiable check now fails a gated step instead of passing it.
 - `api-key` left empty no longer blanks a `KENWEA_API_KEY` set on the job.
-- The CLI version is pinned (`0.8.3`) instead of `latest`.
+- The CLI version is pinned (`0.8.6`) instead of `latest`.
 
 ## The claim is about the hash, not the name
 
